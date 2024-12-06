@@ -1,0 +1,30 @@
+---
+
+- name: Import init db
+  shell: |
+    zcat /usr/share/zabbix-sql-scripts/postgresql/server.sql.gz | sudo -u "{{ db_user }}" psql {{ db_name }}
+
+- name: Import dump db
+  become: true
+  become_user: zabbix
+  community.postgresql.postgresql_script:
+    db: '{{ db_name }}'
+    login_user: '{{ db_user }}'
+    login_password: '{{ db_password }}'
+    path: "/tmp/{{ dump_name }}"
+
+- name: Restart zabbix-server
+  ansible.builtin.systemd:
+    state: restarted
+    enabled: true
+    masked: false
+    daemon_reload: true
+    name: zabbix-server.service
+
+- name: Restart nginx
+  ansible.builtin.systemd:
+    state: restarted
+    enabled: true
+    masked: false
+    daemon_reload: true
+    name: nginx.service

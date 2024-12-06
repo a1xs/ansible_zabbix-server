@@ -1,0 +1,20 @@
+---
+#
+zabbix_version: "7.0"
+service_name: "zabbix_server"
+zabbix_server: 192.168.1.1
+# DB
+db_host: "localhost"
+db_name: "zabbix"
+db_user: "zabbix"
+db_password: "zabbix"
+db_port: 5432
+db_mode: "init" # init or dump
+
+packages_list:
+  - zabbix-server-pgsql
+  - zabbix-frontend-php
+  - php8.1-pgsql
+  - zabbix-nginx-conf
+  - zabbix-sql-scripts
+  - zabbix-agent

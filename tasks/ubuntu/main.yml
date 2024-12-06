@@ -1,0 +1,120 @@
+- name: Install python3-library
+  ansible.builtin.apt:
+    package:
+      - python3-debian
+    state: present
+
+- name: Install main zabbix apt repo
+  ansible.builtin.deb822_repository:
+    name: zabbix
+    types: deb
+    uris: https://repo.zabbix.com/zabbix/{{ zabbix_version }}/ubuntu
+    suites: '{{ ansible_distribution_release }}'
+    components: main
+    architectures: amd64
+    signed_by: https://repo.zabbix.com/zabbix-official-repo-apr2024.gpg
+    state: present
+
+- name: Install zabbix tools apt repo
+  ansible.builtin.deb822_repository:
+    name: zabbix-tools
+    types: deb
+    uris: https://repo.zabbix.com/zabbix-tools/debian-ubuntu
+    suites: '{{ ansible_distribution_release }}'
+    components: main
+    architectures: all
+    signed_by: https://repo.zabbix.com/zabbix-official-repo-apr2024.gpg
+    state: present
+
+- name: Update apt
+  ansible.builtin.apt:
+    update_cache: true
+
+- name: Install zabbix-server
+  apt:
+    state: present
+    update_cache: yes
+    install_recommends: no
+    name: "{{ packages_list }}"
+
+- name: Create zabbix-server user
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: '{{ db_user }}'
+    password: '{{ db_password }}'
+    state: present
+
+##############
+
+#- name: Copy dump to host
+#  copy:
+#    src: "dump/{{ dump_name }}"
+#    dest: "/tmp/{{ dump_name }}"
+#    owner: root
+#    group: root
+#    mode: 0644
+
+##############
+
+- name: Create zabbix-server DB
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: '{{ db_name }}'
+    owner: '{{ db_user }}'
+    state: present
+  notify: "Import {{ db_mode }} db"
+
+- name: Ensure db is fully ready
+  ansible.builtin.meta: flush_handlers
+
+- name: Import zabbix-server config
+  become_user: root
+  ansible.builtin.template:
+    src: zabbix_server.conf.j2
+    dest: /etc/zabbix/zabbix_server.conf
+    owner: '{{ db_user }}'
+    group: '{{ db_user }}'
+    mode: '0600'
+    force: true
+  notify: Restart zabbix-server
+
+- name: Import nginx config
+  become_user: root
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/zabbix/nginx.conf
+    owner: '{{ db_user }}'
+    group: '{{ db_user }}'
+    mode: '0600'
+    force: true
+  notify: Restart nginx
+
+- name: Start and enable zabbix-server
+  become_user: root
+  ansible.builtin.service:
+    name: zabbix-server
+    state: started
+    enabled: true
+
+- name: Start and enable nginx
+  become_user: root
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+
+- name: Start and enable zabbix-agent
+  become_user: root
+  ansible.builtin.service:
+    name: zabbix-agent
+    state: started
+    enabled: true
+
+- name: Start and enable php8.1-fpm
+  become_user: root
+  ansible.builtin.service:
+    name: php8.1-fpm
+    state: started
+    enabled: true
